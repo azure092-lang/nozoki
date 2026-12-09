@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>のぞいてカメラ</title>
+<meta name="claude:search" content="iPadのカメラを使って、まる・ほし・ハート・そうがんきょうの形でのぞいたような写真がとれる子ども向けカメラページ。形とズームをえらんでシャッターをおすと、形の外が黒くぬられた写真ができ、保存できる。のぞき穴カメラ、フレームカメラ。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: やさしく元気、小学2年生が一人で使える
+   IDEA: 紙の筒（のぞきあな）そのもの。画面のまんなかが「のぞく穴」
+   PICTURE: ライブのカメラ映像が形に切りぬかれて大きく出る
+   COLOUR/TYPE: 画用紙の白とクラフト紙色、クレヨンの赤・青・黄。Zen Maru Gothic
+   LAYOUT: 上にカメラ、下（横向きなら右）に大きなボタン */
+:root{--bg:#f7f1e3;--ink:#2b2420;--kraft:#c99a62;--red:#e8483b;--blue:#2f7fd1;--yel:#ffcf33;--card:#fffdf7}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:17px/1.5 "Zen Maru Gothic","Hiragino Maru Gothic ProN",sans-serif;overflow-x:clip;
+ padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);-webkit-user-select:none;user-select:none}
+button{font:inherit;color:inherit;cursor:pointer;border:0}
+button:focus-visible,label:focus-within{outline:4px solid var(--blue);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.app{display:grid;gap:14px;padding:12px 14px 18px;max-width:1240px;margin:0 auto;min-height:100%;grid-template-rows:auto 1fr auto}
+.top{display:flex;align-items:center;gap:10px;justify-content:space-between}
+h1{margin:0;font-size:clamp(24px,4vw,34px);font-weight:900;line-height:1.05;letter-spacing:.02em}
+h1 span{color:var(--red)}
+.flip{background:var(--card);border-radius:999px;padding:10px 16px;min-height:48px;font-weight:700;box-shadow:0 2px 0 #0002}
+.stage{display:grid;place-items:center}
+.lens{position:relative;width:min(100%,calc(100vh - 290px),760px);aspect-ratio:1;min-width:240px;border-radius:28px;background:#111;
+ box-shadow:0 0 0 10px var(--kraft),0 0 0 14px #9b7146,0 14px 30px #0004;overflow:hidden}
+.lens canvas{position:absolute;inset:0;width:100%;height:100%}
+.msg{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:#fff;padding:24px;font-weight:700;font-size:20px}
+.msg[hidden]{display:none}
+.msg .pick{display:inline-block;margin-top:14px;background:var(--yel);color:var(--ink);border-radius:999px;padding:14px 26px;font-size:22px}
+.msg input{position:absolute;width:1px;height:1px;opacity:0}
+</style>
+<div class="app">
+ <div class="top">
+  <h1><span>のぞいて</span>カメラ</h1>
+  <button class="flip" id="flip" hidden>🔄 カメラきりかえ</button>
+ </div>
+
+ <div class="stage">
+  <div class="lens" id="lens">
+   <canvas id="view" width="720" height="720" aria-label="カメラのがめん"></canvas>
+   <div class="msg" id="msg">カメラを じゅんびちゅう…</div>
+  </div>
+ </div>
+
+<style>
+.ctrl{display:grid;gap:12px;justify-items:center}
+.shapes{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.shape{width:76px;height:76px;border-radius:20px;background:var(--card);display:grid;place-items:center;gap:0;box-shadow:0 3px 0 #0002;font-size:14px;font-weight:700;padding:6px 0 4px}
+.shape svg{width:40px;height:40px}
+.shape[aria-pressed=true]{background:var(--yel);box-shadow:0 0 0 4px var(--ink)}
+.row{display:flex;gap:14px;align-items:center;flex-wrap:wrap;justify-content:center;width:100%}
+.zoom{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:999px;padding:6px 16px;min-height:52px;font-weight:700}
+.zoom input{width:min(46vw,260px);accent-color:var(--red);height:32px}
+.bgsel{display:flex;gap:6px;background:var(--card);border-radius:999px;padding:6px}
+.bgsel button{width:44px;height:44px;border-radius:50%;box-shadow:inset 0 0 0 2px #0003}
+.bgsel button[aria-pressed=true]{box-shadow:0 0 0 3px var(--ink)}
+.shutter{width:96px;height:96px;border-radius:50%;background:var(--red);box-shadow:0 0 0 7px var(--card),0 0 0 11px var(--red),0 6px 14px #0004;color:#fff;font-weight:900;font-size:19px}
+.shutter:active{transform:scale(.94)}
+.shutter:disabled{opacity:.4}
+@media (min-width:900px) and (orientation:landscape){
+ .app{grid-template-columns:minmax(0,1fr) 360px;grid-template-rows:auto 1fr}
+ .top{grid-column:1/-1}
+ .lens{width:min(100%,calc(100vh - 120px),760px)}
+ .ctrl{align-content:center}
+}
+</style>
+ <div class="ctrl">
+  <div class="shapes" id="shapes" role="group" aria-label="かたち"></div>
+  <div class="row">
+   <label class="zoom">ちかづく
+    <input type="range" id="zoom" min="1" max="4" step="0.05" value="1" aria-label="ズーム">
+   </label>
+   <div class="bgsel" role="group" aria-label="まわりのいろ">
+    <button data-bg="#000000" style="background:#000" aria-label="くろ" aria-pressed="true"></button>
+    <button data-bg="#ffffff" style="background:#fff" aria-label="しろ"></button>
+    <button data-bg="#c99a62" style="background:#c99a62" aria-label="ちゃいろ"></button>
+   </div>
+  </div>
+  <button class="shutter" id="shot" disabled>とる！</button>
+ </div>
+</div>
+
+<style>
+.sheet{position:fixed;inset:0;background:#000c;display:grid;place-items:center;padding:16px;z-index:5}
+.sheet[hidden]{display:none}
+.card{background:var(--card);border-radius:26px;padding:18px;width:min(560px,100%);display:grid;gap:12px;justify-items:center;text-align:center}
+.card img{width:100%;max-width:440px;aspect-ratio:1;border-radius:16px;background:#111;-webkit-user-select:auto;user-select:auto;-webkit-touch-callout:default}
+.card p{margin:0;font-weight:700}
+.btns{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+.btns button{min-height:56px;padding:0 26px;border-radius:999px;font-weight:900;font-size:19px;box-shadow:0 3px 0 #0003}
+.save{background:var(--blue);color:#fff}
+.again{background:#e9e2d2}
+.hint{font-size:14px;color:#6b5f55}
+</style>
+<div class="sheet" id="sheet" hidden role="dialog" aria-modal="true" aria-label="とれたしゃしん">
+ <div class="card">
+  <p>とれたよ！</p>
+  <img id="photo" alt="とれたしゃしん">
+  <div class="btns">
+   <button class="save" id="save">💾 ほぞんする</button>
+   <button class="again" id="again">📷 もういちど</button>
+  </div>
+  <p class="hint" id="hint">しゃしんを ながおし →「“写真”に保存」でも ほぞんできるよ</p>
+ </div>
+</div>
+
+<script>
+{
+const SHAPES=[
+ {id:'circle',name:'まる'},
+ {id:'star',name:'ほし'},
+ {id:'heart',name:'ハート'},
+ {id:'bino',name:'めがね'},
+ {id:'square',name:'しかく'}
+];
+// 形のパス（0〜S の正方形の中）
+function shapePath(ctx,id,S){
+ const c=S/2;
+ if(id==='circle'){ctx.arc(c,c,S*0.44,0,Math.PI*2);}
+ else if(id==='star'){
+  const R=S*0.48,r=R*0.48;
+  for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,rr=i%2?r:R;const x=c+rr*Math.cos(a),y=c*1.06+rr*Math.sin(a);i?ctx.lineTo(x,y):ctx.moveTo(x,y);}
+  ctx.closePath();
+ }else if(id==='heart'){
+  const k=S/100;
+  ctx.moveTo(50*k,88*k);
+  ctx.bezierCurveTo(14*k,62*k,4*k,44*k,8*k,30*k);
+  ctx.bezierCurveTo(13*k,12*k,38*k,6*k,50*k,26*k);
+  ctx.bezierCurveTo(62*k,6*k,87*k,12*k,92*k,30*k);
+  ctx.bezierCurveTo(96*k,44*k,86*k,62*k,50*k,88*k);
+  ctx.closePath();
+ }else if(id==='bino'){
+  const r=S*0.25;
+  ctx.moveTo(c-r*0.86+r,c);ctx.arc(c-r*0.86,c,r,0,Math.PI*2);
+  ctx.moveTo(c+r*0.86+r,c);ctx.arc(c+r*0.86,c,r,0,Math.PI*2);
+ }else{const m=S*0.08,rr=S*0.06;ctx.roundRect?ctx.roundRect(m,m,S-2*m,S-2*m,rr):ctx.rect(m,m,S-2*m,S-2*m);}
+}
+const $=s=>document.querySelector(s);
+const view=$('#view'),vctx=view.getContext('2d');
+const msg=$('#msg'),shotBtn=$('#shot'),zoomIn=$('#zoom'),flipBtn=$('#flip');
+let shape='circle',bg='#000000',zoom=1,facing='environment',stream=null,video=null,still=null,mode='live';
+
+// 形ボタン
+$('#shapes').innerHTML=SHAPES.map(s=>`<button class="shape" data-s="${s.id}" aria-pressed="${s.id===shape}"><canvas width="80" height="80" style="width:40px;height:40px"></canvas>${s.name}</button>`).join('');
+for(const b of document.querySelectorAll('.shape')){
+ const c=b.querySelector('canvas').getContext('2d');c.fillStyle='#2b2420';c.beginPath();shapePath(c,b.dataset.s,80);c.fill('evenodd');
+ b.addEventListener('click',()=>{shape=b.dataset.s;for(const o of document.querySelectorAll('.shape'))o.setAttribute('aria-pressed',o===b);if(mode==='still')render(vctx,720);});
+}
+for(const b of document.querySelectorAll('.bgsel button')){
+ b.addEventListener('click',()=>{bg=b.dataset.bg;for(const o of document.querySelectorAll('.bgsel button'))o.setAttribute('aria-pressed',o===b);if(mode==='still')render(vctx,720);});
+}
+zoomIn.addEventListener('input',()=>{zoom=+zoomIn.value;if(mode==='still')render(vctx,720);});
+
+// 1こまを えがく
+function render(ctx,S){
+ const src=mode==='live'?video:still;
+ ctx.save();ctx.clearRect(0,0,S,S);ctx.fillStyle='#111';ctx.fillRect(0,0,S,S);
+ if(src){
+  const w=src.videoWidth||src.naturalWidth||src.width,h=src.videoHeight||src.naturalHeight||src.height;
+  if(w&&h){
+   const side=Math.min(w,h)/zoom,sx=(w-side)/2,sy=(h-side)/2;
+   if(mode==='live'&&facing==='user'){ctx.translate(S,0);ctx.scale(-1,1);}
+   ctx.drawImage(src,sx,sy,side,side,0,0,S,S);
+   ctx.setTransform(1,0,0,1,0,0);
+  }
+ }
+ // 形の外をぬる（内がわに やわらかいかげ＝つつの ふち）
+ ctx.beginPath();ctx.rect(-S,-S,S*3,S*3);shapePath(ctx,shape,S);
+ ctx.shadowColor=bg==='#ffffff'?'rgba(0,0,0,.35)':'rgba(0,0,0,.85)';ctx.shadowBlur=S*0.05;
+ ctx.fillStyle=bg;ctx.fill('evenodd');
+ ctx.restore();
+}
+function loop(){if(mode==='live'){render(vctx,720);}requestAnimationFrame(loop);}
+
+async function startCam(){
+ if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}
+ try{
+  if(!navigator.mediaDevices?.getUserMedia)throw new Error('no');
+  stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:facing},width:{ideal:1920},height:{ideal:1080}},audio:false});
+  if(!video){video=document.createElement('video');video.setAttribute('playsinline','');video.muted=true;video.autoplay=true;}
+  video.srcObject=stream;await video.play();
+  mode='live';msg.hidden=true;shotBtn.disabled=false;shotBtn.textContent='とる！';flipBtn.hidden=false;
+ }catch(e){fallback();}
+}
+// カメラが つかえないとき：iPadのカメラでとって、あとから かたちに きりぬく
+function fallback(){
+ mode='pick';flipBtn.hidden=true;shotBtn.disabled=true;
+ msg.hidden=false;
+ msg.innerHTML='ここでは カメラが そのまま つかえないので、<br>さきに しゃしんを とってね<br><label class="pick">📷 しゃしんを とる<input type="file" accept="image/*" capture="environment" id="file"></label>';
+ $('#file').addEventListener('change',e=>{
+  const f=e.target.files[0];if(!f)return;
+  const img=new Image();img.onload=()=>{still=img;mode='still';msg.hidden=true;shotBtn.disabled=false;shotBtn.textContent='できあがり';render(vctx,720);};
+  img.src=URL.createObjectURL(f);
+ });
+}
+flipBtn.addEventListener('click',()=>{facing=facing==='environment'?'user':'environment';startCam();});
+
+// とる
+let blob=null,url='';
+shotBtn.addEventListener('click',()=>{
+ const c=document.createElement('canvas');c.width=c.height=1200;render(c.getContext('2d'),1200);
+ c.toBlob(b=>{blob=b;if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(b);$('#photo').src=url;$('#sheet').hidden=false;$('#save').focus();},'image/jpeg',0.92);
+});
+$('#again').addEventListener('click',()=>{$('#sheet').hidden=true;if(mode==='still'){still=null;fallback();}});
+$('#save').addEventListener('click',async()=>{
+ const name='nozoki-'+new Date().toLocaleString('sv').replace(/[^0-9]/g,'').slice(0,14)+'.jpg';
+ const file=new File([blob],name,{type:'image/jpeg'});
+ try{
+  if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file]});$('#hint').textContent='「画像を保存」をえらぶと しゃしんアプリに はいるよ';return;}
+ }catch(e){if(e.name==='AbortError')return;}
+ try{const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();}catch(e){}
+ $('#hint').textContent='しゃしんを ながおし →「“写真”に保存」で ほぞんしてね';
+});
+
+loop();startCam();
+}
+</script>
+</body>
+</html>
